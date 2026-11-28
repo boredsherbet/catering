@@ -3,11 +3,11 @@ variable "region" {
   default = "us-east-2"
 }
 
-variable "project" {
+variable "env" {
   type = string
 }
 
-variable "env" {
+variable "project" {
   type = string
 }
 

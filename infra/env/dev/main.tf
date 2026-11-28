@@ -5,6 +5,11 @@ terraform {
       source  = "hashicorp/aws"
       version = "~>5.0"
     }
+    # for zipping lambdas.
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~> 2.0"
+    }
   }
 
   backend "s3" {
@@ -29,6 +34,6 @@ provider "aws" {
 resource "aws_route53_zone" "dev_hosted_zone" {
   name = var.domain_name
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
   }
 }

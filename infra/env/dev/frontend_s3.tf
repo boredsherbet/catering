@@ -5,7 +5,7 @@
 # given code is hosted on github anyways.
 
 resource "aws_s3_bucket" "frontend_s3" {
-  bucket = "catering-frontend_s3-${local.account_id}"
+  bucket = "${var.project}-frontend-s3-${local.account_id}"
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "frontend_s3_encryption" {
@@ -25,3 +25,30 @@ resource "aws_s3_bucket_public_access_block" "frontend_s3_bpa" {
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
+
+# WARN: commented out to work on stuff while AWS reviews my account.
+# (can't create cloudfront distributions yet)
+
+# data "aws_iam_policy_document" "frontend_s3_policy" {
+#   statement {
+#     sid       = "AllowCloudFrontOAC"
+#     actions   = ["s3:GetObject"]
+#     resources = ["${aws_s3_bucket.frontend_s3.arn}/*"]
+#
+#     principals {
+#       type        = "Service"
+#       identifiers = ["cloudfront.amazonaws.com"]
+#     }
+#
+#     condition {
+#       test     = "StringEquals"
+#       variable = "AWS:SourceArn"
+#       values   = [aws_cloudfront_distribution.cdn_main.arn]
+#     }
+#   }
+# }
+#
+# resource "aws_s3_bucket_policy" "frontend_s3_policy" {
+#   bucket = aws_s3_bucket.frontend_s3.id
+#   policy = data.aws_iam_policy_document.frontend_s3_policy.json
+# }
