@@ -1,7 +1,8 @@
-variable "region" {
-  type    = string
-  default = "us-east-2"
-}
+# i didn't use it before and i don't want to reset everything.
+# variable "region" {
+#   type    = string
+#   default = "us-east-2"
+# }
 
 variable "env" {
   type = string
