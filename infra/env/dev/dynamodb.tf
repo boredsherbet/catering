@@ -25,10 +25,6 @@ resource "aws_dynamodb_table" "tenants" {
     name = "tenantId"
     type = "S"
   }
-  attribute {
-    name = "slug"
-    type = "S"
-  }
 }
 
 resource "aws_dynamodb_global_secondary_index" "bySlug" {
@@ -122,15 +118,10 @@ resource "aws_dynamodb_table" "carts" {
     name = "cartId"
     type = "S"
   }
-  attribute {
-    name = "email"
-    type = "S"
-  }
   ttl {
     attribute_name = "expiresAt"
     enabled        = true
   }
-
 }
 
 resource "aws_dynamodb_global_secondary_index" "myCartsTenant" {
@@ -187,8 +178,8 @@ resource "aws_dynamodb_global_secondary_index" "byReminderStage" {
   index_name = "byReminderStage"
   key_schema {
     attribute_name = "reminderStage"
-    attribute_type = "S"
-    key_type       = "RANGE"
+    attribute_type = "N"
+    key_type       = "HASH"
   }
   key_schema {
     attribute_name = "updatedAt"
