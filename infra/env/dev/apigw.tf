@@ -14,10 +14,16 @@ resource "aws_apigatewayv2_stage" "default" {
 resource "aws_apigatewayv2_integration" "api_integration" {
   api_id                 = aws_apigatewayv2_api.apigw.id
   integration_type       = "AWS_PROXY"
-  integration_uri        = aws_lambda_function.api_handler.invoke_arn
+  integration_uri        = module.health_check.invoke_arn
   payload_format_version = "2.0"
 }
 
+# use this for testing purposes while my cloudfront isn't working. 
+output "api_endpoint" {
+  value = aws_apigatewayv2_api.apigw.api_endpoint
+}
+#
+# attach to apigw
 resource "aws_apigatewayv2_route" "health" {
   api_id    = aws_apigatewayv2_api.apigw.id
   route_key = "GET /api/health"
@@ -27,11 +33,7 @@ resource "aws_apigatewayv2_route" "health" {
 resource "aws_lambda_permission" "apigw_invoke" {
   statement_id  = "AllowAPIGatewayInvoke"
   action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_function.api_handler.function_name
+  function_name = module.health_check.function_name
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.apigw.execution_arn}/*/*"
-}
-# use this for testing purposes while my cloudfront isn't working. 
-output "api_endpoint" {
-  value = aws_apigatewayv2_api.apigw.api_endpoint
 }

@@ -47,3 +47,4 @@ planout
 
 # ignore binaries, loaded into build folders
 infra/**/build/**
+infra/**/.build/**

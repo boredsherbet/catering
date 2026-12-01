@@ -49,6 +49,10 @@ tfinit:
 		echo "==> terraform init in $$dir"; \
 		(cd "$$dir" && terraform init) || exit 1; \
 	done
+	@for dir in $(wildcard $(PROJECTDIR)/infra/modules/*/); do \
+		echo "==> terraform init -backend=false in $$dir"; \
+		(cd "$$dir" && terraform init -backend=false) || exit 1; \
+	done
 
 tfplan: check-env
 	cd "$(ENV_DIR)" && terraform plan $(VAR_ARG) -out="$(PLAN_FILE)"

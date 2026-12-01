@@ -15,3 +15,13 @@ variable "project" {
 variable "domain_name" {
   type = string
 }
+
+variable "handler" {
+  type    = string
+  default = "handler.lambda_handler"
+}
+
+variable "deletion_protection" {
+  type    = bool
+  default = true
+}
