@@ -20,7 +20,7 @@ ENV_DIR := $(PROJECTDIR)/infra/env/$(ENV)
 VAR_ARG := -var-file=$(ENV).tfvars
 endif
 
-PLAN_FILE := tfplan
+PLAN_FILE := planout
 
 .DEFAULT_GOAL := help
 .PHONY: help tfinit tfplan tfapply check-env $(VALID_ENVS)
