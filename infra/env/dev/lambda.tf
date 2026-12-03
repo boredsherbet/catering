@@ -10,3 +10,4 @@ module "health_check" {
   source_dir    = "backend/api_handler"
   layer_arns    = [data.aws_ssm_parameter.powertools_layer.value]
 }
+

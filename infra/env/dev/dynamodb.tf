@@ -102,7 +102,7 @@ resource "aws_dynamodb_table" "carts" {
 
   name                        = "${var.project}-${var.env}-carts"
   billing_mode                = "PAY_PER_REQUEST"
-  hash_key                    = "tenantId"
+  hash_key                    = "tenantId#cartId"
   range_key                   = "cartId"
   deletion_protection_enabled = var.deletion_protection
 
@@ -111,7 +111,7 @@ resource "aws_dynamodb_table" "carts" {
   }
 
   attribute {
-    name = "tenantId"
+    name = "tenantId#cartId"
     type = "S"
   }
   attribute {
@@ -232,14 +232,6 @@ resource "aws_dynamodb_table" "orders" {
   }
   attribute {
     name = "fulfillmentTime"
-    type = "S"
-  }
-  attribute {
-    name = "statusFulfillment"
-    type = "S"
-  }
-  attribute {
-    name = "statusFulfillment"
     type = "S"
   }
   attribute {
