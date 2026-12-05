@@ -28,7 +28,7 @@ variable "layer_arns" {
 
 variable "iam_policies" {
   type        = list(string)
-  description = "additional managed roles to attach to the lambda."
+  description = "additional policies to add to the lambda"
   default     = []
 }
 
@@ -44,3 +44,8 @@ variable "runtime" {
   type = string
 }
 
+variable "assumable_role_arns" {
+  type        = list(string)
+  default     = []
+  description = "Tenant-scoped roles this Lambda may assume."
+}

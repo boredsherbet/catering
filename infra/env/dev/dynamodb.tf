@@ -3,14 +3,6 @@ resource "aws_dynamodb_table" "tenants" {
   # WARN: One item per restaurant. PK tenantId (ULID), no SK.
   # Attributes: slug, name, timezone (IANA), stripeAccountId (private),
   #   leadTimeHours, cancellationCutoffHours. No orderCounter (orders use the ULID).
-  # No tenant-role access: not covered by the tenant-scoped role.
-  # Used by:
-  # - public-tenant Lambda: Query bySlug, resolves slug -> tenantId + public config
-  # - signup/onboarding Lambda: PutItem (writes stripeAccountId)
-  # - cart Lambda: GetItem for timezone when computing remindDate
-  # - expiry sweep Lambda: Scan (table is small) to list tenants
-  # - stripe webhook: GetItem to compare event account to stripeAccountId
-
 
   name                        = "${var.project}-${var.env}-tenants"
   billing_mode                = "PAY_PER_REQUEST"
@@ -52,17 +44,12 @@ resource "aws_dynamodb_global_secondary_index" "bySlug" {
 
 resource "aws_dynamodb_table" "menu" {
 
-  # WARN: PK tenantId, SK typeAndKey: CAT#<id> | ITEM#<id> | MOD#<id>.
+  # NOTE: PK tenantId, SK typeAndKey: CAT#<id> | ITEM#<id> | GMOD#<id>.
   # CAT:  name, sortOrder
-  # ITEM: categoryId, name, description, priceCents, imageKey, available,
-  #       archived, diet (SS), allergens (SS), modSetIds (L)
-  # MOD:  name, minSelect, maxSelect, options [{id, name, priceCents}]
-  # Omit empty sets (DDB rejects empty SS). Soft-delete via archived.
-  # Used by:
-  # - public-menu Lambda: Query by tenantId, read-only; filters archived
-  # - menu-admin Lambda (Cognito-verified tenant role): Put/Update/Delete
-  # - submit Lambda: reads items/mods to re-price the cart server-side
-
+  # GMOD:  name, minSelect, maxSelect, optionshash, options [{id, name, priceCents}]
+  # ITEM: categoryId, name, description, priceCents, imageUrl, available,
+  #       expiresAt, dietary (SS), modSetIds (L)
+  # set a TTL via expiresAt to delete.
 
   name                        = "${var.project}-${var.env}-menu"
   billing_mode                = "PAY_PER_REQUEST"
@@ -82,6 +69,11 @@ resource "aws_dynamodb_table" "menu" {
     name = "typeAndKey"
     type = "S"
   }
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+
 }
 
 resource "aws_dynamodb_table" "carts" {
