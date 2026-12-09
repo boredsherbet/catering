@@ -46,8 +46,7 @@ resource "aws_cognito_user_pool" "main" {
   }
 
   lambda_config {
-    # WARN: not an actual signup lambda.
-    post_confirmation = module.health_check.arn
+    post_confirmation = module.signup.arn
   }
 }
 
@@ -94,8 +93,4 @@ resource "aws_cognito_managed_login_branding" "main" {
   user_pool_id                = aws_cognito_user_pool.main.id
   client_id                   = aws_cognito_user_pool_client.web.id
   use_cognito_provided_values = true
-}
-output "login_page" {
-  value = "https://auth.dev.momandpopcater.com/login?client_id=${aws_cognito_user_pool_client.web.id}&response_type=code&scope=openid+email+profile&redirect_uri=https://dev.momandpopcater.com/auth/callback"
-
 }

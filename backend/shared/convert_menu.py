@@ -69,4 +69,7 @@ def ddb_to_json(items):
                 categories_map[cat_id]["items"].append(item_obj)
 
     # Sort categories by sortOrder and return as list of json objects.
-    return sorted(categories_map.values(), key=lambda c: c["sortOrder"])
+    return {
+        "menu": sorted(categories_map.values(), key=lambda c: c["sortOrder"]),
+        "modifiers": modifiers_map,
+    }

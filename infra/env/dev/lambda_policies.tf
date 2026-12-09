@@ -32,7 +32,7 @@ data "aws_iam_policy_document" "owner" {
     condition {
       test     = "ForAllValues:StringEquals"
       variable = "dynamodb:Attributes"
-      values   = ["name", "timezone", "leadTimeHours", "cancellationCutoffHours"]
+      values   = ["business_name", "timezone", "leadTimeHours", "cancellationCutoffHours", "slug", "minimumOrderAmount", "contactEmail", "site_logo_url", "site_color", "site_secondary_color", "pickup_hours", "delivery_available", "delivery_fee"]
     }
   }
 
@@ -59,23 +59,38 @@ data "aws_iam_policy_document" "customer" {
     resources = [aws_dynamodb_table.menu.arn]
   }
 
-  statement { # carts: get, put, update, delete. no multi-record access
+  statement { # carts: get, put, update, no multi-record access
 
     # WARN: customer access must be restricted by JWT/bearer token or smthn
     # removed tenant scoping here, enforcement RELIES on application layer. 
 
-    actions = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem",
-    "dynamodb:DeleteItem"]
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.carts.arn]
   }
 
-  statement { # orders: create (submit), read/update (cancel + edit links)
+  statement { # orders: create (submit), read, no multi-record access
+
+    # WARN: put calls can update and bypass update restrictions.
+    # use conditional writes only. no iam check available for this.
+    # access must be restricted by bearer token or something.
+    # enforcement RELIES on applictaion layer
+
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+    resources = [aws_dynamodb_table.orders.arn]
+  }
+
+  statement { # orders: update only lifecycle/TTL attributes (e.g. returning to cart or setting TTL)
 
     # WARN: customer access must be restricted by the bearer token or smthn
     # removed tenant scoping here, enforcement RELIES on application layer. 
 
-    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:PutItem"]
+    actions   = ["dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.orders.arn]
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "dynamodb:Attributes"
+      values   = ["expiresAt", "status", "updatedAt"]
+    }
   }
 }
 
@@ -104,13 +119,8 @@ data "aws_iam_policy_document" "stripe" {
 
 data "aws_iam_policy_document" "signup" {
   statement {
-    actions   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem"]
-    resources = [aws_dynamodb_table.tenants.arn]
-    condition {
-      test     = "ForAllValues:StringEquals"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["$${aws:PrincipalTag/tenant_id}"]
-    }
+    actions   = ["dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.tenants.arn, "${aws_dynamodb_table.tenants.arn}/index/bySlug"]
   }
 }
 

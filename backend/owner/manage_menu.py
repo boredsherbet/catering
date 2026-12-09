@@ -14,11 +14,14 @@ def handle_get_menu(table, tenant_id):
         KeyConditionExpression=Key("tenantId").eq(tenant_id),
         FilterExpression=Attr("expiresAt").not_exists(),
     )
-    ddb_to_json(response["Items"])
+    result = ddb_to_json(response["Items"])
 
     return {
         "statusCode": 200,
-        "body": json.dumps({"categories": []}),  # Placeholder for structured tree
+        "body": {
+            "categories": result["menu"],
+            "modifiers": result["modifiers"],
+        },  # Placeholder for structured tree
     }
 
 

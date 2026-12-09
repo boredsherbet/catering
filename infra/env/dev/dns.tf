@@ -16,7 +16,7 @@ resource "aws_route53_record" "cert_dns_validation" {
     for validation_option in aws_acm_certificate.cert.domain_validation_options :
     validation_option.domain_name => validation_option
   }
-  zone_id         = aws_route53_zone.dev_hosted_zone.zone_id
+  zone_id         = aws_route53_zone.main.zone_id
   name            = each.value.resource_record_name
   type            = each.value.resource_record_type
   records         = [each.value.resource_record_value]
@@ -30,23 +30,10 @@ resource "aws_acm_certificate_validation" "cert_validation" {
   validation_record_fqdns = [for r in aws_route53_record.cert_dns_validation : r.fqdn]
 }
 
-resource "aws_route53_record" "dns_subdomain_records" {
-  for_each = local.alias_records
-
-  zone_id = aws_route53_zone.dev_hosted_zone.zone_id
-  name    = each.value.name
-  type    = each.value.type
-
-  alias {
-    name                   = aws_cloudfront_distribution.cdn_main.domain_name
-    zone_id                = aws_cloudfront_distribution.cdn_main.hosted_zone_id
-    evaluate_target_health = false
-  }
-}
 
 resource "aws_route53_record" "cognito_auth" {
 
-  zone_id = aws_route53_zone.dev_hosted_zone.zone_id
+  zone_id = aws_route53_zone.main.zone_id
   name    = "auth.${var.domain_name}"
   type    = "A"
   alias {

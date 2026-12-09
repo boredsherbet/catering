@@ -1,16 +1,42 @@
 import os
+from shared.convert_menu import ddb_to_json
+from boto3.dynamodb.conditions import Attr, Key
+import boto3
 import json
-from owner import manage_menu
-from owner.manage_menu import handle_publish_menu
-from shared.fetch_db_role import get_tenant_dynamodb
 from botocore.exceptions import ClientError
 
 # get env vars.
-TENANT_ROLE_ARN = os.environ.get("TENANT_ROLE_ARN")
-MENU_TABLE = os.environ.get("MENU_TABLE_NAME")
-ORDERS_TABLE = os.environ.get("ORDERS_TABLE_NAME")
-TENANTS_TABLE = os.environ.get("TENANTS_TABLE_NAME")
-CART_TABLE = os.environ.get("CART_TABLE_NAME")
+ARG_MENU_TABLE = os.environ["MENU_TABLE_NAME"]
+ARG_ORDERS_TABLE = os.environ["ORDERS_TABLE_NAME"]
+ARG_TENANTS_TABLE = os.environ["TENANTS_TABLE_NAME"]
+ARG_CART_TABLE = os.environ["CART_TABLE_NAME"]
+
+
+# not required to assume aux role, so we can warm cache
+SLUG_CACHE = {}
+dynamodb = boto3.resource("dynamodb")
+
+
+def resolve_slug(slug):
+    if not slug:
+        return None  # falsy value errors in python no result enum
+    if slug in SLUG_CACHE:
+        return SLUG_CACHE[slug]
+    try:
+        table = dynamodb.Table(ARG_TENANTS_TABLE)
+        response = table.query(
+            IndexName="bySlug",
+            KeyConditionExpression="slug = :s",
+            ExpressionAttributeValues={":s": slug},
+            Limit=1,
+        )
+        items = response.get("Items")
+        if items:
+            tenant = items[0]
+            SLUG_CACHE[slug] = tenant
+            return tenant["tenantId"]
+    except ClientError as e:
+        print(f"Error querying tenant slug: {e}")
 
 
 def lambda_handler(event, context):
@@ -18,52 +44,51 @@ def lambda_handler(event, context):
     raw_path = event.get("rawPath")
     path_parameters = event.get("pathParameters") or {}
     query_parameters = event.get("queryStringParameters") or {}
+    http_headers = {k.lower(): v for k, v in event.get("headers", {}).items()}
 
-    # Extract tenant ID from verified JWT claims
-    tenant_id = (
-        event.get("requestContext", {})
-        .get("authorizer", {})
-        .get("jwt", {})
-        .get("claims", {})
-        .get("custom:tenant_id")
-    )
+    # retrieve tenant_id
+    tenant_slug = http_headers.get("x-tenant-slug")
+    tenant_id = resolve_slug(tenant_slug)
 
     if not tenant_id:
         return {
             "statusCode": 401,
-            "body": json.dumps({"error": "Unauthorized: Missing tenant ID"}),
-        }
-    # ensure all the tables necessray are available via env.
-    if (
-        not TENANT_ROLE_ARN
-        or not MENU_TABLE
-        or not TENANTS_TABLE
-        or not ORDERS_TABLE
-        or not CART_TABLE
-    ):
-        return {
-            "statusCode": 500,
             "body": json.dumps(
-                {
-                    "error": "Server misconfiguration: Missing required environment variables"
-                }
+                {"error": "Unauthorized: Failed to resolve tenant_slug"}
             ),
         }
 
+    # ==========================================
+    # ROUTER LOGIC
+    # ==========================================
     try:
-        # Get isolated DDB resource via STS AssumeRole & session tags
-        dynamodb = get_tenant_dynamodb(tenant_id, TENANT_ROLE_ARN)
+        # NOTE: no auxillary role to assume. customer lambda role is
+        # already equipped with unscoped permissions as needed.
+        # WARN: unscoped permissions require application level verification for some paths.
+        # (e.g. JWT/bearer token/signed url)
 
+        # ==========================================
+        # FETCH STOREFRONT DATA
+        # ==========================================
         if http_method == "GET" and raw_path == "/storefront":
+            menu = dynamodb.Table(ARG_MENU_TABLE)
+            response = menu.query(
+                KeyConditionExpression=Key("tenantId").eq(tenant_id),
+                FilterExpression=Attr("expiresAt").not_exists(),
+            )
+            menu = ddb_to_json(response["Items"])
+            tenant_details = SLUG_CACHE[tenant_slug]
             return {
                 "statusCode": 200,
                 "body": json.dumps(
                     {
-                        "message": "Queries tenants GSI 'bySlug' for tenantId and public config, then queries menu table. Returns tenant metadata and active menu categories/items."
+                        "tenant_id": tenant_id,
+                        "tenant_slug": tenant_slug,
+                        "tenant_details": tenant_details,
+                        "menu": menu["menu"],
                     }
                 ),
             }
-
         # ==========================================
         # CART MANAGEMENT (manage_cart.py)
         # ==========================================
@@ -106,9 +131,10 @@ def lambda_handler(event, context):
                 ),
             }
         # ==========================================
-        # ORDER MANAGEMENT (manage_orders.py)
+        # CREATE ORDERS (manage_orders.py)
         # ==========================================
         elif http_method == "POST" and raw_path == "/orders":
+            # order state transition.
             return {
                 "statusCode": 501,
                 "body": json.dumps(
@@ -117,8 +143,9 @@ def lambda_handler(event, context):
                     }
                 ),
             }
-
         elif http_method == "GET" and raw_path.startswith("/orders/"):
+            # view order details, no state transition.
+            # order payment link available, payment takes place thorugh stripe.
             return {
                 "statusCode": 501,
                 "body": json.dumps(
@@ -127,7 +154,6 @@ def lambda_handler(event, context):
                     }
                 ),
             }
-
     except ClientError as e:
         print(f"DynamoDB / STS error: {e}")
         return {

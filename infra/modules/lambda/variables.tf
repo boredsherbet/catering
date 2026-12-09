@@ -27,9 +27,9 @@ variable "layer_arns" {
 }
 
 variable "iam_policies" {
-  type        = list(string)
+  type        = map(string)
   description = "additional policies to add to the lambda"
-  default     = []
+  default     = {}
 }
 
 variable "project" {

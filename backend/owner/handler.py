@@ -5,12 +5,16 @@ from owner.manage_menu import handle_publish_menu
 from shared.fetch_db_role import get_tenant_dynamodb
 from botocore.exceptions import ClientError
 from manage_menu import handle_get_menu, handle_publish_menu
+from manage_settings import handle_get_settings, handle_publish_settings
 
 # get env vars.
-TENANT_ROLE_ARN = os.environ.get("TENANT_ROLE_ARN")
-MENU_TABLE = os.environ.get("MENU_TABLE_NAME")
-ORDERS_TABLE = os.environ.get("ORDERS_TABLE_NAME")
-TENANTS_TABLE = os.environ.get("TENANTS_TABLE_NAME")
+ARG_TENANT_ROLE_ARN = os.environ["TENANT_ROLE_ARN"]
+ARG_MENU_TABLE = os.environ["MENU_TABLE_NAME"]
+ARG_ORDERS_TABLE = os.environ["ORDERS_TABLE_NAME"]
+ARG_TENANTS_TABLE = os.environ["TENANTS_TABLE_NAME"]
+
+
+# NOTE: no warm cache of assets here, needs to assume aux. role
 
 
 def lambda_handler(event, context):
@@ -19,7 +23,7 @@ def lambda_handler(event, context):
     path_parameters = event.get("pathParameters") or {}
     query_parameters = event.get("queryStringParameters") or {}
 
-    # Extract tenant ID from verified JWT claims
+    # Extract tenant ID from verified JWT claims, no slug fetch here.
     tenant_id = (
         event.get("requestContext", {})
         .get("authorizer", {})
@@ -33,30 +37,22 @@ def lambda_handler(event, context):
             "statusCode": 401,
             "body": json.dumps({"error": "Unauthorized: Missing tenant ID"}),
         }
-    # ensure all the tables are in existence
-    if not TENANT_ROLE_ARN or not MENU_TABLE or not TENANTS_TABLE or not ORDERS_TABLE:
-        return {
-            "statusCode": 500,
-            "body": json.dumps(
-                {
-                    "error": "Server misconfiguration: Missing required environment variables"
-                }
-            ),
-        }
-
+    # ==========================================
+    # ROUTER LOGIC
+    # ==========================================
     try:
         # Get isolated DDB resource via STS AssumeRole & session tags
-        dynamodb = get_tenant_dynamodb(tenant_id, TENANT_ROLE_ARN)
+        dynamodb = get_tenant_dynamodb(tenant_id, ARG_TENANT_ROLE_ARN)
 
         # ==========================================
         # MENU MANAGEMENT (manage_menu.py)
         # ==========================================
         if http_method == "GET" and raw_path == "/owner/menu":
-            table = dynamodb.Table(MENU_TABLE)
+            table = dynamodb.Table(ARG_MENU_TABLE)
             return handle_get_menu(table, tenant_id)
 
         elif http_method == "POST" and raw_path == "/owner/menu":
-            table = dynamodb.Table(MENU_TABLE)
+            table = dynamodb.Table(ARG_MENU_TABLE)
             body = json.loads(event.get("body", "{}"))
             return handle_publish_menu(table, tenant_id, body)
 
@@ -64,16 +60,16 @@ def lambda_handler(event, context):
         # SETTINGS MANAGEMENT (manage_settings.py)
         # ==========================================
         elif http_method == "GET" and raw_path == "/owner/settings":
-            table = dynamodb.Table(TENANTS_TABLE)
+            table = dynamodb.Table(ARG_TENANTS_TABLE)
             return handle_get_settings(table, tenant_id)
 
         elif http_method == "PATCH" and raw_path == "/owner/settings":
-            table = dynamodb.Table(TENANTS_TABLE)
+            table = dynamodb.Table(ARG_TENANTS_TABLE)
             body = json.loads(event.get("body", "{}"))
             return handle_publish_settings(table, tenant_id, body)
 
         # ==========================================
-        # ORDERS MANAGEMENT (manage_orders.py)
+        # ARG_ORDERS MANAGEMENT (manage_orders.py)
         # ==========================================
         elif http_method == "GET" and raw_path == "/owner/orders":
             return {

@@ -1,28 +1,12 @@
-resource "aws_apigatewayv2_api" "apigw" {
-  name          = "${var.project}-${var.env}-api"
-  protocol_type = "HTTP"
-}
+# add integration, routes, and permission for route invocation
 
-
-resource "aws_apigatewayv2_stage" "default" {
-  api_id      = aws_apigatewayv2_api.apigw.id
-  name        = "$default"
-  auto_deploy = true
-}
-
-# add integration, route, and permission for route invocation
 resource "aws_apigatewayv2_integration" "api_integration" {
-  api_id                 = aws_apigatewayv2_api.apigw.id
+  api_id                 = var.apigw.id
   integration_type       = "AWS_PROXY"
-  integration_uri        = module.health_check.invoke_arn
+  integration_uri        = la
   payload_format_version = "2.0"
 }
 
-# use this for testing purposes while my cloudfront isn't working. 
-output "api_endpoint" {
-  value = aws_apigatewayv2_api.apigw.api_endpoint
-}
-#
 # attach to apigw
 resource "aws_apigatewayv2_route" "health" {
   api_id    = aws_apigatewayv2_api.apigw.id
@@ -37,3 +21,4 @@ resource "aws_lambda_permission" "apigw_invoke" {
   principal     = "apigateway.amazonaws.com"
   source_arn    = "${aws_apigatewayv2_api.apigw.execution_arn}/*/*"
 }
+
