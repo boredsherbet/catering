@@ -3,13 +3,15 @@ data "aws_ssm_parameter" "python_powertools_layer" {
   name = "/aws/service/powertools/python/x86_64/python3.12/latest"
 }
 module "health_check" {
-  source        = "../../../infra/modules/lambda/"
-  function_name = "health"
-  runtime       = "python3.12"
-  env           = var.env
-  project       = var.project
-  source_dir    = "backend/api_handler"
-  layer_arns    = [data.aws_ssm_parameter.python_powertools_layer.value]
+  source            = "../../../infra/modules/lambda/"
+  function_name     = "health"
+  runtime           = "python3.12"
+  env               = var.env
+  project           = var.project
+  source_dir        = "backend/api_handler"
+  layer_arns        = [data.aws_ssm_parameter.python_powertools_layer.value]
+  caller_type       = "apigw"
+  caller_source_arn = aws_apigatewayv2_api.apigw.execution_arn
 }
 
 module "owner" {
@@ -30,6 +32,8 @@ module "owner" {
     ORDERS_TABLE_NAME = aws_dynamodb_table.orders.name
     CART_TABLE_NAME   = aws_dynamodb_table.carts.name
   }
+  caller_type       = "apigw"
+  caller_source_arn = aws_apigatewayv2_api.apigw.execution_arn
 }
 resource "aws_iam_policy" "customer" {
   name   = "${var.project}-${var.env}-customer-data-access"
@@ -55,6 +59,8 @@ module "customer" {
     CART_TABLE_NAME   = aws_dynamodb_table.carts.name
     ORDERS_TABLE_NAME = aws_dynamodb_table.orders.name
   }
+  caller_type       = "apigw"
+  caller_source_arn = aws_apigatewayv2_api.apigw.execution_arn
 }
 
 resource "aws_iam_policy" "signup" {
@@ -78,11 +84,6 @@ module "signup" {
   environment = {
     TENANT_TABLE_NAME = aws_dynamodb_table.tenants.name
   }
-}
-resource "aws_lambda_permission" "post_confirmation" {
-  statement_id  = "AllowExecutionFromCloudWatch"
-  action        = "lambda:InvokeFunction"
-  function_name = module.signup.function_name
-  principal     = "events.amazonaws.com"
-  source_arn    = "arn:aws:events:eu-west-1:111122223333:rule/RunDaily"
+  caller_type       = "cognito"
+  caller_source_arn = aws_cognito_user_pool.main.arn
 }

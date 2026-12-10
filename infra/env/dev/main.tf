@@ -38,15 +38,3 @@ resource "aws_route53_zone" "main" {
   }
 }
 
-resource "aws_apigatewayv2_api" "apigw" {
-  name          = "${var.project}-${var.env}-api"
-  protocol_type = "HTTP"
-}
-
-
-resource "aws_apigatewayv2_stage" "default" {
-  api_id      = aws_apigatewayv2_api.apigw.id
-  name        = "$default"
-  auto_deploy = true
-}
-

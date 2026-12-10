@@ -3,7 +3,7 @@ import uuid
 import os
 import boto3
 
-ARG_TENANTS_TABLE = os.environ["TENANTS_TABLE_NAME"]
+ARG_TENANTS_TABLE = os.environ["TENANT_TABLE_NAME"]
 dynamodb = boto3.resource("dynamodb")
 tenants_table = dynamodb.Table(ARG_TENANTS_TABLE)
 cognito = boto3.client("cognito-idp")
@@ -13,8 +13,9 @@ def lambda_handler(event, context):
     # extract user info from event
     user_attributes = event.get("request", {}).get("userAttributes", {})
     email = user_attributes.get("email")
-    user_pool = user_attributes.get("userPool")
+    user_pool = event.get("userPool")
     username = user_attributes.get("userName")
+    print(event)
     if not email:
         raise ValueError("Cognito Post Confirmation Signup: Missing email value.")
     tenant_id = f"TENANT#{uuid.uuid4()}"
@@ -23,7 +24,7 @@ def lambda_handler(event, context):
     # create an arbitrary slug and ensure it's uniqueness via ddb)
     tenants_table.put_item(
         Item={
-            "tenant_id": tenant_id,
+            "tenantId": tenant_id,
             "email": email,
         }
     )

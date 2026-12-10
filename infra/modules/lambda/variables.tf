@@ -49,3 +49,12 @@ variable "assumable_role_arns" {
   default     = []
   description = "Tenant-scoped roles this Lambda may assume."
 }
+
+variable "caller_type" {
+  type        = string
+  description = "type of the caller e.g. 'cognito'"
+}
+variable "caller_source_arn" {
+  type        = string
+  description = "source_arn of the caller."
+}
