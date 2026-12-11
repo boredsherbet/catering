@@ -12,13 +12,13 @@ resource "aws_iam_role_policy" "assume_tenant_role_policy_attachment" {
   # attach the policy to the role.
   count  = length(var.assumable_role_arns) > 0 ? 1 : 0
   name   = "assume-tenant-role"
-  role   = aws_iam_role.lambda_role.id
+  role   = aws_iam_role.main.id
   policy = data.aws_iam_policy_document.assume_tenant_role[0].json
 }
 
 resource "aws_iam_role_policy_attachment" "extra_policies" {
   for_each   = var.iam_policies
-  role       = aws_iam_role.lambda_role.name
+  role       = aws_iam_role.main.name
   policy_arn = each.value
 }
 
@@ -28,6 +28,6 @@ resource "aws_iam_role_policy_attachment" "basic_policies" {
     "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
     "arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess",
   ])
-  role       = aws_iam_role.lambda_role.name
+  role       = aws_iam_role.main.name
   policy_arn = each.value
 }

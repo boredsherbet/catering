@@ -78,7 +78,7 @@ resource "aws_cloudfront_function" "main" {
   runtime = "cloudfront-js-1.0"
   comment = "copies subdomain wildcard value into slug header. stops reserved slugs from resolving."
   publish = true
-  code    = file("./slug_header.js")
+  code    = file("${path.module}/slug_header.js")
 }
 
 data "aws_cloudfront_origin_request_policy" "all_viewer_except_host" {

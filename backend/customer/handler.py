@@ -7,8 +7,9 @@ from botocore.exceptions import ClientError
 
 # get env vars.
 ARG_MENU_TABLE = os.environ["MENU_TABLE_NAME"]
-ARG_ORDERS_TABLE = os.environ["ORDERS_TABLE_NAME"]
-ARG_TENANTS_TABLE = os.environ["TENANTS_TABLE_NAME"]
+MENU_HASH_KEY = os.environ["MENU_HASH_KEY"]
+ARG_ORDERS_TABLE = os.environ["ORDER_TABLE_NAME"]
+ARG_TENANTS_TABLE = os.environ["TENANT_TABLE_NAME"]
 ARG_CART_TABLE = os.environ["CART_TABLE_NAME"]
 
 
@@ -21,7 +22,7 @@ def resolve_slug(slug):
     if not slug:
         return None  # falsy value errors in python no result enum
     if slug in SLUG_CACHE:
-        return SLUG_CACHE[slug]
+        return SLUG_CACHE[slug]["tenantId"]
     try:
         table = dynamodb.Table(ARG_TENANTS_TABLE)
         response = table.query(
@@ -70,10 +71,10 @@ def lambda_handler(event, context):
         # ==========================================
         # FETCH STOREFRONT DATA
         # ==========================================
-        if http_method == "GET" and raw_path == "/storefront":
+        if http_method == "GET" and raw_path == "/api/customer/storefront":
             menu = dynamodb.Table(ARG_MENU_TABLE)
             response = menu.query(
-                KeyConditionExpression=Key("tenantId").eq(tenant_id),
+                KeyConditionExpression=Key(MENU_HASH_KEY).eq(tenant_id),
                 FilterExpression=Attr("expiresAt").not_exists(),
             )
             menu = ddb_to_json(response["Items"])
@@ -92,7 +93,7 @@ def lambda_handler(event, context):
         # ==========================================
         # CART MANAGEMENT (manage_cart.py)
         # ==========================================
-        elif http_method == "POST" and raw_path == "/cart":
+        elif http_method == "POST" and raw_path == "/api/customer/cart":
             return {
                 "statusCode": 501,
                 "body": json.dumps(
@@ -102,7 +103,7 @@ def lambda_handler(event, context):
                 ),
             }
 
-        elif http_method == "GET" and raw_path.startswith("/cart/"):
+        elif http_method == "GET" and raw_path.startswith("/api/customer/cart/"):
             return {
                 "statusCode": 501,
                 "body": json.dumps(
@@ -112,7 +113,7 @@ def lambda_handler(event, context):
                 ),
             }
 
-        elif http_method == "PUT" and raw_path.startswith("/cart/"):
+        elif http_method == "PUT" and raw_path.startswith("/api/customer/cart/"):
             return {
                 "statusCode": 501,
                 "body": json.dumps(
@@ -121,7 +122,7 @@ def lambda_handler(event, context):
                     }
                 ),
             }
-        elif http_method == "POST" and raw_path == "/cart/unsubscribe":
+        elif http_method == "POST" and raw_path == "/api/customer/cart/unsubscribe":
             return {
                 "statusCode": 501,
                 "body": json.dumps(
@@ -133,7 +134,7 @@ def lambda_handler(event, context):
         # ==========================================
         # CREATE ORDERS (manage_orders.py)
         # ==========================================
-        elif http_method == "POST" and raw_path == "/orders":
+        elif http_method == "POST" and raw_path == "/api/customer/orders":
             # order state transition.
             return {
                 "statusCode": 501,
@@ -143,7 +144,7 @@ def lambda_handler(event, context):
                     }
                 ),
             }
-        elif http_method == "GET" and raw_path.startswith("/orders/"):
+        elif http_method == "GET" and raw_path.startswith("/api/customer/orders/"):
             # view order details, no state transition.
             # order payment link available, payment takes place thorugh stripe.
             return {

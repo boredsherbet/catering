@@ -1,4 +1,8 @@
 import json
+import os
+
+# edit environment in infra/env/dev/lambda_declare.tf
+MENU_RANGE_KEY = os.environ["MENU_RANGE_KEY"]
 
 
 def ddb_to_json(items):
@@ -10,7 +14,7 @@ def ddb_to_json(items):
     modifiers_map = {}
 
     for i in items:
-        item_type, entity_id = i["sk"].split("#", 1)
+        item_type, entity_id = i[MENU_RANGE_KEY].split("#", 1)
 
         if item_type == "CAT":
             # sort resolves so the first a items are type CAT
@@ -37,6 +41,7 @@ def ddb_to_json(items):
                 "minSelect": i.get("minSelect"),
                 "maxSelect": i.get("maxSelect"),
                 "options": i.get("options", []),
+                "optionshash": i.get("optionshash"),
             }
         elif item_type == "ITEM":
             if i.get("archived", False):
@@ -61,6 +66,7 @@ def ddb_to_json(items):
                 "available": i.get("available"),
                 "dietary": list(i.get("dietary", [])),
                 "modifierGroups": resolved_modifiers,
+                "itemhash": i.get("itemhash"),
             }
 
             # add the item to it's category

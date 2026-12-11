@@ -74,7 +74,7 @@ resource "aws_cognito_user_pool_client" "web" {
 
 resource "aws_cognito_user_pool_domain" "main" {
   domain          = "auth.${var.domain_name}"
-  certificate_arn = aws_acm_certificate.cert.arn
+  certificate_arn = aws_acm_certificate.main.arn
   user_pool_id    = aws_cognito_user_pool.main.id
 
   managed_login_version = 2 # 1 = classic hosted UI, 2 = managed login

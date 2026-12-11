@@ -1,7 +1,20 @@
+import hashlib
 import json
+import os
 import time
 from shared.convert_menu import ddb_to_json
 from boto3.dynamodb.conditions import Attr, Key
+
+# key attribute names of the menu table. edit environment in infra/env/dev/lambda_declare.tf
+MENU_HASH_KEY = os.environ["MENU_HASH_KEY"]
+MENU_RANGE_KEY = os.environ["MENU_RANGE_KEY"]
+
+def compute_hash(*fields):
+    """
+    SHA-256 of the given field values joined by spaces. Hashes are always
+    recomputed on publish; any hash sent by the client is ignored.
+    """
+    return hashlib.sha256(" ".join(str(f) for f in fields).encode()).hexdigest()
 
 
 def handle_get_menu(table, tenant_id):
@@ -11,7 +24,7 @@ def handle_get_menu(table, tenant_id):
     stripping out archived items.
     """
     response = table.query(
-        KeyConditionExpression=Key("tenantId").eq(tenant_id),
+        KeyConditionExpression=Key(MENU_HASH_KEY).eq(tenant_id),
         FilterExpression=Attr("expiresAt").not_exists(),
     )
     result = ddb_to_json(response["Items"])
@@ -21,7 +34,7 @@ def handle_get_menu(table, tenant_id):
         "body": {
             "categories": result["menu"],
             "modifiers": result["modifiers"],
-        },  # Placeholder for structured tree
+        },
     }
 
 
@@ -35,8 +48,8 @@ def handle_publish_menu(table, tenant_id, updates):
             item_type = update.get("type")
             entity_id = update.get("id")
             item = {
-                "PK": tenant_id,
-                "SK": f"{item_type}#{entity_id}",
+                MENU_HASH_KEY: tenant_id,
+                MENU_RANGE_KEY: f"{item_type}#{entity_id}",
                 "name": update.get("name"),
             }
 
@@ -50,9 +63,11 @@ def handle_publish_menu(table, tenant_id, updates):
                     {
                         "minSelect": update.get("minSelect"),
                         "maxSelect": update.get("maxSelect"),
-                        "optionshash": update.get("optionshash"),
                         "options": update.get("options", []),
                     }
+                )
+                item["optionshash"] = compute_hash(
+                    item["name"], item["minSelect"], item["maxSelect"], item["options"]
                 )
             elif item_type == "ITEM":
                 item.update(
@@ -68,6 +83,16 @@ def handle_publish_menu(table, tenant_id, updates):
                 if update.get("dietary"):
                     # boto3 requires a set for this not a list, since
                     item["dietary"] = set(update.get("dietary"))
+                item["itemhash"] = compute_hash(
+                    item["name"],
+                    item["categoryId"],
+                    item["description"],
+                    item["priceCents"],
+                    item["imageUrl"],
+                    item["available"],
+                    sorted(item.get("dietary", [])),
+                    item["modSetIds"],
+                )
             batch.put_item(Item=item)
     return {
         "statusCode": 200,

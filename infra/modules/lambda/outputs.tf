@@ -1,18 +1,18 @@
 output "arn" {
-  value = aws_lambda_function.lambda_function.arn
+  value = aws_lambda_function.main.arn
 }
 output "invoke_arn" {
-  value = aws_lambda_function.lambda_function.invoke_arn
+  value = aws_lambda_function.main.invoke_arn
 }
 output "function_name" {
-  value = aws_lambda_function.lambda_function.function_name
+  value = aws_lambda_function.main.function_name
 }
 output "role_arn" {
-  value = aws_iam_role.lambda_role.arn
+  value = aws_iam_role.main.arn
 }
 output "role_name" {
-  value = aws_iam_role.lambda_role.name
+  value = aws_iam_role.main.name
 }
 output "log_group_name" {
-  value = aws_cloudwatch_log_group.lambda_logs.name
+  value = aws_cloudwatch_log_group.main.name
 }

@@ -13,12 +13,12 @@ def lambda_handler(event, context):
     # extract user info from event
     user_attributes = event.get("request", {}).get("userAttributes", {})
     email = user_attributes.get("email")
-    user_pool = event.get("userPool")
-    username = user_attributes.get("userName")
+    user_pool = event.get("userPoolId")
+    username = event.get("userName")
     print(event)
     if not email:
         raise ValueError("Cognito Post Confirmation Signup: Missing email value.")
-    tenant_id = f"TENANT#{uuid.uuid4()}"
+    tenant_id = str(uuid.uuid4())
     # NOTE: slugs are null at the initialization of the tenant record.
     # no slug keeps the tenant site private (plus i don't need to
     # create an arbitrary slug and ensure it's uniqueness via ddb)

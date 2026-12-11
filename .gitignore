@@ -280,3 +280,4 @@ backend/**__marimo__/
 
 # Streamlit
 backend/**.streamlit/secrets.toml
+.aider*

@@ -50,6 +50,11 @@ variable "assumable_role_arns" {
   description = "Tenant-scoped roles this Lambda may assume."
 }
 
+variable "session_tag_key" {
+  type        = string
+  description = "Name of the STS session tag the function sets when assuming a tenant-scoped role. Must match the aws:PrincipalTag key in that role's IAM policy. Exposed to the function as SESSION_TAG_KEY. Pass \"\" if the function does not assume a scoped role."
+}
+
 variable "caller_type" {
   type        = string
   description = "type of the caller e.g. 'cognito'"

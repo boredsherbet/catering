@@ -51,7 +51,7 @@ resource "aws_s3_bucket_public_access_block" "tfstate" {
 }
 
 # GitHub Actions OIDC Authorization
-resource "aws_iam_openid_connect_provider" "oidcprovider" {
+resource "aws_iam_openid_connect_provider" "main" {
   url = "https://token.actions.githubusercontent.com"
   client_id_list = [
     "sts.amazonaws.com",
@@ -64,7 +64,7 @@ data "aws_iam_policy_document" "oidc" {
 
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.oidcprovider.arn]
+      identifiers = [aws_iam_openid_connect_provider.main.arn]
     }
 
     condition {
@@ -81,7 +81,7 @@ data "aws_iam_policy_document" "oidc" {
   }
 }
 
-resource "aws_iam_role" "github_actions_role" {
+resource "aws_iam_role" "main" {
   name               = "github_actions_cicd_role"
   assume_role_policy = data.aws_iam_policy_document.oidc.json
 }
@@ -89,7 +89,7 @@ resource "aws_iam_role" "github_actions_role" {
 # Access to most resource administration nonsense (e.g. Lambda APIGW, etc...)
 # but notably not billing or IAM stuff.
 resource "aws_iam_role_policy_attachment" "power_user" {
-  role       = aws_iam_role.github_actions_role.name
+  role       = aws_iam_role.main.name
   policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
 }
 
@@ -106,13 +106,13 @@ data "aws_iam_policy_document" "cicd_iam_policy_doc" {
     ]
   }
 }
-resource "aws_iam_policy" "cicd_iam_policy" {
+resource "aws_iam_policy" "main" {
   name        = "github-actions-catering-iam"
   description = "IAM Policy for Github Actions. Limits Access to roles and policies with catering-* prefix"
   policy      = data.aws_iam_policy_document.cicd_iam_policy_doc.json
 }
 
 resource "aws_iam_role_policy_attachment" "cicd_iam_policy_attachment" {
-  role       = aws_iam_role.github_actions_role.name
-  policy_arn = aws_iam_policy.cicd_iam_policy.arn
+  role       = aws_iam_role.main.name
+  policy_arn = aws_iam_policy.main.arn
 }

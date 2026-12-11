@@ -1,17 +1,15 @@
 import os
 import json
-from owner import manage_menu
-from owner.manage_menu import handle_publish_menu
 from shared.fetch_db_role import get_tenant_dynamodb
 from botocore.exceptions import ClientError
-from manage_menu import handle_get_menu, handle_publish_menu
-from manage_settings import handle_get_settings, handle_publish_settings
+from owner.manage_menu import handle_get_menu, handle_publish_menu
+from owner.manage_settings import handle_get_settings, handle_publish_settings
 
 # get env vars.
-ARG_TENANT_ROLE_ARN = os.environ["TENANT_ROLE_ARN"]
+ARG_SESSION_TAG_KEY = os.environ["SESSION_TAG_KEY"]
 ARG_MENU_TABLE = os.environ["MENU_TABLE_NAME"]
-ARG_ORDERS_TABLE = os.environ["ORDERS_TABLE_NAME"]
-ARG_TENANTS_TABLE = os.environ["TENANTS_TABLE_NAME"]
+ARG_ORDERS_TABLE = os.environ["ORDER_TABLE_NAME"]
+ARG_TENANTS_TABLE = os.environ["TENANT_TABLE_NAME"]
 
 
 # NOTE: no warm cache of assets here, needs to assume aux. role
@@ -42,16 +40,16 @@ def lambda_handler(event, context):
     # ==========================================
     try:
         # Get isolated DDB resource via STS AssumeRole & session tags
-        dynamodb = get_tenant_dynamodb(tenant_id, ARG_TENANT_ROLE_ARN)
+        dynamodb = get_tenant_dynamodb(tenant_id, ARG_SESSION_TAG_KEY)
 
         # ==========================================
         # MENU MANAGEMENT (manage_menu.py)
         # ==========================================
-        if http_method == "GET" and raw_path == "/owner/menu":
+        if http_method == "GET" and raw_path == "/api/owner/menu":
             table = dynamodb.Table(ARG_MENU_TABLE)
             return handle_get_menu(table, tenant_id)
 
-        elif http_method == "POST" and raw_path == "/owner/menu":
+        elif http_method == "POST" and raw_path == "/api/owner/menu":
             table = dynamodb.Table(ARG_MENU_TABLE)
             body = json.loads(event.get("body", "{}"))
             return handle_publish_menu(table, tenant_id, body)
@@ -59,19 +57,19 @@ def lambda_handler(event, context):
         # ==========================================
         # SETTINGS MANAGEMENT (manage_settings.py)
         # ==========================================
-        elif http_method == "GET" and raw_path == "/owner/settings":
+        elif http_method == "GET" and raw_path == "/api/owner/settings":
             table = dynamodb.Table(ARG_TENANTS_TABLE)
             return handle_get_settings(table, tenant_id)
 
-        elif http_method == "PATCH" and raw_path == "/owner/settings":
+        elif http_method == "PATCH" and raw_path == "/api/owner/settings":
             table = dynamodb.Table(ARG_TENANTS_TABLE)
             body = json.loads(event.get("body", "{}"))
             return handle_publish_settings(table, tenant_id, body)
 
         # ==========================================
-        # ARG_ORDERS MANAGEMENT (manage_orders.py)
+        # ORDERS MANAGEMENT (manage_orders.py)
         # ==========================================
-        elif http_method == "GET" and raw_path == "/owner/orders":
+        elif http_method == "GET" and raw_path == "/api/owner/orders":
             return {
                 "statusCode": 501,
                 "body": json.dumps(
@@ -83,7 +81,7 @@ def lambda_handler(event, context):
 
         elif (
             http_method == "GET"
-            and raw_path.startswith("/owner/orders/")
+            and raw_path.startswith("/api/owner/orders/")
             and "orderId" in path_parameters
         ):
             return {
@@ -97,7 +95,7 @@ def lambda_handler(event, context):
 
         elif (
             http_method == "PATCH"
-            and raw_path.startswith("/owner/orders/")
+            and raw_path.startswith("/api/owner/orders/")
             and "orderId" in path_parameters
         ):
             return {

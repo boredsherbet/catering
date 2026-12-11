@@ -1,5 +1,6 @@
 import json
 import re
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 # setting name and validation regex if needed.
@@ -31,7 +32,7 @@ ALLOWED_SETTINGS = {
 
 def handle_get_settings(table, tenant_id):
     """
-    Queries the Tenant table for all available settings of the restaurant.
+    Reads the tenant's item from the tenants table for all available settings of the restaurant.
     Owner-scoped role permits reading all attributes on their own item.
     """
     try:
@@ -62,7 +63,7 @@ def handle_publish_settings(table, tenant_id, body):
     def check_slug(table, slug):
         response = table.query(
             IndexName="bySlug",
-            KeyConditionExpression=key("slug").eq(slug),
+            KeyConditionExpression=Key("slug").eq(slug),
         )
         return len(response.get("Items")) == 0
 

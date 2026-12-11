@@ -1,0 +1,202 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "watcher": {
+    "ignore": [
+      "**/.venv/**",
+      "**/venv/**",
+      "**/__pycache__/**",
+      "**/node_modules/**",
+      "**/.terraform/**",
+      "infra/**/build/**"
+    ]
+  },
+  "permissions": [
+    // 1. Default baseline: prompt for unknown shell commands, allow project reads/edits
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+    },
+    {
+      "action": "read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "ask"
+    },
+    // 2. Filesystem sandbox equivalent (block ~/, allow project root & ~/.terraform.d)
+    {
+      "action": "external_directory",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "external_directory",
+      "resource": "~/.terraform.d/**",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "~/**",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "~/.terraform.d/**",
+      "effect": "allow"
+    },
+    // 3. Denied file reads (matches your Claude deny list + planout)
+    {
+      "action": "read",
+      "resource": "**/.venv/**",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/venv/**",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/__pycache__/**",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/node_modules/**",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/*.tfstate*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/.terraform/**",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/*.tfvars",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/.env*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/*planout*",
+      "effect": "deny"
+    },
+    // 4. Restricted edits (matches Claude ask list)
+    {
+      "action": "edit",
+      "resource": ".github/workflows/**",
+      "effect": "ask"
+    },
+    // 5. Allowed shell commands
+    {
+      "action": "shell",
+      "resource": "terraform validate *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "terraform fmt *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git status *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git diff *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git log *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "npm test *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "npm run lint *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "pytest *",
+      "effect": "allow"
+    },
+    // 6. Ask-gated shell commands
+    {
+      "action": "shell",
+      "resource": "terraform plan *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "terraform init *",
+      "effect": "ask"
+    },
+    // 7. Denied shell commands (placed last so they always override)
+    {
+      "action": "shell",
+      "resource": "terraform apply *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "terraform destroy *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "terraform show *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "terraform state *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "aws *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git reset --hard *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git clean *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git commit *",
+      "effect": "deny"
+    }
+  ]
+}

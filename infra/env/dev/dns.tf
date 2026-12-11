@@ -1,6 +1,6 @@
 
 # ACM Certification for HTTPS
-resource "aws_acm_certificate" "cert" {
+resource "aws_acm_certificate" "main" {
   provider                  = aws.us_east_1 # Authoritative (& free) ACM requires us-east-1
   domain_name               = "*.${var.domain_name}"
   subject_alternative_names = [var.domain_name]
@@ -13,7 +13,7 @@ resource "aws_acm_certificate" "cert" {
 resource "aws_route53_record" "cert_dns_validation" {
   provider = aws.us_east_1
   for_each = {
-    for validation_option in aws_acm_certificate.cert.domain_validation_options :
+    for validation_option in aws_acm_certificate.main.domain_validation_options :
     validation_option.domain_name => validation_option
   }
   zone_id         = aws_route53_zone.main.zone_id
@@ -24,9 +24,9 @@ resource "aws_route53_record" "cert_dns_validation" {
   allow_overwrite = true
 }
 
-resource "aws_acm_certificate_validation" "cert_validation" {
+resource "aws_acm_certificate_validation" "main" {
   provider                = aws.us_east_1
-  certificate_arn         = aws_acm_certificate.cert.arn
+  certificate_arn         = aws_acm_certificate.main.arn
   validation_record_fqdns = [for r in aws_route53_record.cert_dns_validation : r.fqdn]
 }
 
