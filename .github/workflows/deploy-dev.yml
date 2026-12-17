@@ -1,0 +1,58 @@
+name: Deploy dev
+# workflow deploys dev version off of main branch with auto-approve.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # OIDC connection.
+
+jobs:
+  deploy:
+    name: Apply and sync beta branch (dev subdomain)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/env/dev
+    env:
+      STRIPE_API_KEY: ${{ secrets.STRIPE_API_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: "1.15.9"
+          terraform_wrapper: false
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: github-actions-deploy-dev
+          aws-region: us-east-2
+      - name: Terraform init
+        run: terraform init -input=false
+      - name: Terraform validate
+        run: terraform validate
+      - name: Terraform apply
+        run: terraform apply -input=false -auto-approve -var-file=dev.tfvars
+      - name: Sync marketing site
+        run: |
+          bucket="$(terraform output -raw marketing_bucket_id)"
+          aws s3 sync ../../../frontend/marketing/ "s3://$bucket" --delete
+      - name: Sync tenant site
+        run: |
+          bucket="$(terraform output -raw tenant_bucket_id)"
+          aws s3 sync ../../../frontend/tenant/ "s3://$bucket" --delete
+      - name: Sync portal site
+        run: |
+          bucket="$(terraform output -raw portal_bucket_id)"
+          aws s3 sync ../../../frontend/portal/ "s3://$bucket" --delete
