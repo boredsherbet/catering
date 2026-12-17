@@ -27,3 +27,17 @@ output "orders_table_name" {
 output "carts_table_name" {
   value = aws_dynamodb_table.carts.name
 }
+
+output "marketing_bucket_id" {
+  value = module.marketing.bucket_id
+}
+output "tenant_bucket_id" {
+  value = module.tenant_application.bucket_id
+}
+output "portal_bucket_id" {
+  value = module.tenant_portal.bucket_id
+}
+
+output "name_servers" {
+  value = aws_route53_zone.main.name_servers
+}

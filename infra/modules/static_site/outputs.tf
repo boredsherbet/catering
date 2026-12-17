@@ -7,3 +7,6 @@ output "bucket_id" {
 output "cloudfront_arn" {
   value = aws_cloudfront_distribution.main.arn
 }
+output "domain_name" {
+  value = var.domain_name
+}

@@ -1,7 +1,7 @@
 # S3 bucket for frontend react assets.
 
-# NOTE: since this bucket is mostly just code files, 
-# it's not heavy enough to justify prevent_destroy or versioning, 
+# NOTE: since this bucket is mostly just code files,
+# it's not heavy enough to justify prevent_destroy or versioning,
 # given code is hosted on github anyways.
 
 resource "aws_s3_bucket" "main" {
