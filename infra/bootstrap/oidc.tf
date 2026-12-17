@@ -9,7 +9,7 @@ resource "aws_iam_openid_connect_provider" "main" {
 
 data "aws_iam_policy_document" "oidc" {
   statement {
-    actions = ["sts:AssumeRoleWithWebIdentity", "sts:TagSession"]
+    actions = ["sts:AssumeRoleWithWebIdentity", "sts:TagSession", "sts:AssumeRole"]
 
     principals {
       type        = "Federated"
@@ -23,8 +23,9 @@ data "aws_iam_policy_document" "oidc" {
     }
 
     condition {
-      test     = "StringLike"
-      values   = ["repo:boredsherbet@25784636/catering@1469710788:*"]
+      test   = "StringLike"
+      values = ["repo:boredsherbet@25784636/catering@1469710788:ref:refs/heads/main:*"]
+      # TODO:  need to change this when i add a seperate prod env.
       variable = "token.actions.githubusercontent.com:sub"
     }
   }
