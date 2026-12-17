@@ -1,13 +1,19 @@
 import hashlib
-import json
 import os
 import time
-from shared.convert_menu import ddb_to_json
+
 from boto3.dynamodb.conditions import Attr, Key
+
+from shared.convert_menu import ddb_to_json
+from shared.responses import json_response
 
 # key attribute names of the menu table. edit environment in infra/env/dev/lambda_declare.tf
 MENU_HASH_KEY = os.environ["MENU_HASH_KEY"]
 MENU_RANGE_KEY = os.environ["MENU_RANGE_KEY"]
+
+# grace period before DynamoDB TTL actually removes a deleted item
+MENU_DELETE_GRACE_SECONDS = 600
+
 
 def compute_hash(*fields):
     """
@@ -21,7 +27,7 @@ def handle_get_menu(table, tenant_id):
     """
     Queries the flat DDB menu table and structures it into a nested
     tree (Categories -> Items -> Modifiers) for the React frontend,
-    stripping out archived items.
+    excluding items marked for TTL deletion (expiresAt present).
     """
     response = table.query(
         KeyConditionExpression=Key(MENU_HASH_KEY).eq(tenant_id),
@@ -29,13 +35,13 @@ def handle_get_menu(table, tenant_id):
     )
     result = ddb_to_json(response["Items"])
 
-    return {
-        "statusCode": 200,
-        "body": {
+    return json_response(
+        200,
+        {
             "categories": result["menu"],
             "modifiers": result["modifiers"],
         },
-    }
+    )
 
 
 def handle_publish_menu(table, tenant_id, updates):
@@ -53,9 +59,9 @@ def handle_publish_menu(table, tenant_id, updates):
                 "name": update.get("name"),
             }
 
-            if update.get("delete") == "true":
-                # if item is deleted, then no reason to maintain any data on it.
-                item["expiresAt"] = int(time.time()) + 600
+            if update.get("delete") is True:
+                # tombstone: expiresAt hides it from reads immediately; DynamoDB TTL deletes it later
+                item["expiresAt"] = int(time.time()) + MENU_DELETE_GRACE_SECONDS
             elif item_type == "CAT":
                 item["sortOrder"] = update.get("sortOrder")
             elif item_type == "GMOD":
@@ -94,7 +100,4 @@ def handle_publish_menu(table, tenant_id, updates):
                     item["modSetIds"],
                 )
             batch.put_item(Item=item)
-    return {
-        "statusCode": 200,
-        "body": json.dumps({"message": "Changes successfully published"}),
-    }
+    return json_response(200, {"message": "Changes successfully published"})

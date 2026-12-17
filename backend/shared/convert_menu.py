@@ -1,4 +1,3 @@
-import json
 import os
 
 # edit environment in infra/env/dev/lambda_declare.tf
@@ -18,9 +17,6 @@ def ddb_to_json(items):
 
         if item_type == "CAT":
             # sort resolves so the first a items are type CAT
-            if i.get("archived", False):
-                # yes this check is redundant, but it keeps the code dry if i reuse this.
-                continue
             categories_map[entity_id] = {
                 "id": entity_id,
                 "name": i.get("name"),
@@ -31,9 +27,6 @@ def ddb_to_json(items):
         elif item_type == "GMOD":
             # sortkey resolves so the b items after the first a items are GMOD
             # also that's why it's `G`MOD
-            if i.get("archived", False):
-                # yes this check is redundant, but it keeps the code dry if i reuse this.
-                continue
             # store all the modiifers
             modifiers_map[entity_id] = {
                 "id": entity_id,
@@ -44,10 +37,6 @@ def ddb_to_json(items):
                 "optionshash": i.get("optionshash"),
             }
         elif item_type == "ITEM":
-            if i.get("archived", False):
-                # yes this check is redundant, but it keeps the code dry if i reuse this.
-                continue
-
             # dynamically apply the modifiers based on the mods in modsetIds
             mod_set_ids = i.get("modSetIds", [])
             resolved_modifiers = [

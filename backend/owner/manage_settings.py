@@ -1,15 +1,20 @@
-import json
 import re
-from boto3.dynamodb.conditions import Key
+
 from botocore.exceptions import ClientError
 
+from shared.errors import ApiError
+from shared.resolve_slug import resolve_slug
+from shared.responses import json_response
+
 # setting name and validation regex if needed.
-ALLOWED_SETTINGS = {
+EDITABLE_SETTINGS = {
     "business_name": {"type": str, "regex": None},
     "timezone": {"type": str, "regex": None},
     "leadTimeHours": {"type": (int, float), "regex": None},
     "cancellationCutoffHours": {"type": (int, float), "regex": None},
-    "slug": {"type": str, "regex": r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"},
+    # Lowercase alphanumerics/hyphens only, 1 or 2-50 chars, never a leading
+    # or trailing hyphen. Uppercase input is normalized below, not rejected.
+    "slug": {"type": str, "regex": r"^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$"},
     "minimumOrderAmount": {"type": (int, float), "regex": None},
     "contactEmail": {
         "type": str,
@@ -26,8 +31,13 @@ ALLOWED_SETTINGS = {
     },
     "pickup_hours": {"type": str, "regex": None},
     "delivery_available": {"type": bool, "regex": None},
-    "delivery_fee_percent": {"type": int, "regex": None},
 }
+
+# Slugs already claimed by platform-owned names: www = marketing and
+# app/portal/live = owner portal (infra/env/dev/cloudfront.tf); auth =
+# Cognito hosted UI domain (infra/env/dev/cognito.tf). A tenant slug can
+# never be one of these.
+RESERVED_SLUGS = {"app", "portal", "www", "auth", "live", "dev"}
 
 
 def handle_get_settings(table, tenant_id):
@@ -35,23 +45,13 @@ def handle_get_settings(table, tenant_id):
     Reads the tenant's item from the tenants table for all available settings of the restaurant.
     Owner-scoped role permits reading all attributes on their own item.
     """
-    try:
-        response = table.get_item(Key={"tenantId": tenant_id})
-        item = response.get("Item")
-        if not item:
-            return {
-                "statusCode": 404,
-                "body": json.dumps({"error": "Tenant settings not found"}),
-            }
-        return {
-            "statusCode": 200,
-            "body": json.dumps(item),
-        }
-    except ClientError as e:
-        return {
-            "statusCode": 500,
-            "body": json.dumps({"error": f"Failed to Retrieve Settings: {e}"}),
-        }
+    # A ClientError here is DynamoDB failing, not a validation outcome: let it
+    # propagate so to_response() classifies it (403 / 429 / 500).
+    response = table.get_item(Key={"tenantId": tenant_id})
+    item = response.get("Item")
+    if not item:
+        raise ApiError(404, "Tenant settings not found", "tenant_not_found")
+    return json_response(200, item)
 
 
 def handle_publish_settings(table, tenant_id, body):
@@ -60,21 +60,10 @@ def handle_publish_settings(table, tenant_id, body):
     and writes them back to DDB using a single-pass update builder.
     """
 
-    def check_slug(table, slug):
-        response = table.query(
-            IndexName="bySlug",
-            KeyConditionExpression=Key("slug").eq(slug),
-        )
-        return len(response.get("Items")) == 0
-
     raw_settings = body.get("updated_tenant_settings", {})
-    is_new_slug = body.get("is_new_slug", False)
 
     if not raw_settings:
-        return {
-            "statusCode": 400,
-            "body": json.dumps({"error": "No settings provided for update"}),
-        }
+        raise ApiError(400, "No settings provided for update", "no_settings_provided")
 
     update_parts = []
     expression_attribute_names = {}
@@ -84,46 +73,58 @@ def handle_publish_settings(table, tenant_id, body):
     for idx, (key, value) in enumerate(raw_settings.items()):
         # ensures keys entered in expression are in the allowlist,
         # and removes none values
-        if value is None or key not in ALLOWED_SETTINGS:
+        if value is None or key not in EDITABLE_SETTINGS:
             continue
 
-        rule = ALLOWED_SETTINGS[key]
+        rule = EDITABLE_SETTINGS[key]
 
         # correct type?
+        allowed_types = (
+            rule["type"] if isinstance(rule["type"], tuple) else (rule["type"],)
+        )
+        if isinstance(value, bool) and bool not in allowed_types:
+            raise ApiError(
+                400, f"Invalid type for setting: {key}", "invalid_setting_type"
+            )
         if not isinstance(value, rule["type"]):
-            return {
-                "statusCode": 400,
-                "body": json.dumps({"error": f"Invalid type for setting: {key}"}),
-            }
+            raise ApiError(
+                400, f"Invalid type for setting: {key}", "invalid_setting_type"
+            )
+
+        # Slugs are stored lowercase-only. Normalize casing before the
+        # regex/reserved/uniqueness checks so "MyCafe" and "mycafe" coincide.
+        # (Type check above guarantees str for slug.)
+        if key == "slug":
+            value = value.lower()
 
         # is the value valid?
         if (
             rule["regex"]
             and isinstance(value, str)
-            and not re.match(rule["regex"], value)
+            and not re.fullmatch(rule["regex"], value)
         ):
-            return {
-                "statusCode": 400,
-                "body": json.dumps({"error": f"Invalid format for setting: {key}"}),
-            }
+            raise ApiError(
+                400, f"Invalid format for setting: {key}", "invalid_setting_format"
+            )
+
+        # is the slug reserved by the platform (app/www/portal/live/auth)?
+        if key == "slug" and value in RESERVED_SLUGS:
+            raise ApiError(400, "Slug is reserved and cannot be used", "slug_reserved")
 
         # is the slug unique?
-        if key == "slug" and is_new_slug:
-            try:
-                if not check_slug(table, value):
-                    return {
-                        "statusCode": 409,
-                        "body": json.dumps(
-                            {"error": "Slug is already in use by you or another user."}
-                        ),
-                    }
-            except ClientError as e:
-                return {
-                    "statusCode": 500,
-                    "body": json.dumps(
-                        {"error": f"Failed to verify slug uniqueness: {e}"}
-                    ),
-                }
+        # WARN: check-then-write is still racy: two simultaneous claims can
+        # both pass this check, and one then silently overwrites the other.
+        # TODO: true uniqueness needs a shared slug-claim item (e.g.
+        # slug#<slug>) written transactionally with attribute_not_exists.
+        # Deferred for now.
+        if key == "slug":
+            existing = resolve_slug(value, use_cache=False)
+            if existing and existing["tenantId"] != tenant_id:
+                raise ApiError(
+                    409,
+                    "Slug is already in use by you or another user.",
+                    "slug_taken",
+                )
 
         # format for update_expression
         val_key = f":val{idx}"
@@ -134,10 +135,9 @@ def handle_publish_settings(table, tenant_id, body):
         expression_attribute_values[val_key] = value
 
     if not update_parts:
-        return {
-            "statusCode": 400,
-            "body": json.dumps({"error": "No valid settings provided for update"}),
-        }
+        raise ApiError(
+            400, "No valid settings provided for update", "no_valid_settings"
+        )
 
     update_expression = "SET " + ", ".join(update_parts)
 
@@ -149,12 +149,11 @@ def handle_publish_settings(table, tenant_id, body):
             ExpressionAttributeValues=expression_attribute_values,
             ConditionExpression="attribute_exists(tenantId)",
         )
-        return {
-            "statusCode": 200,
-            "body": json.dumps({"message": "Settings updated successfully"}),
-        }
+        return json_response(200, {"message": "Settings updated successfully"})
     except ClientError as e:
-        return {
-            "statusCode": 500,
-            "body": json.dumps({"error": f"Failed to update settings: {e}"}),
-        }
+        # attribute_exists(tenantId) condition failed -> no such tenant.
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            raise ApiError(404, "Tenant settings not found", "tenant_not_found") from e
+        # Anything else is DynamoDB's failure, not a validation outcome:
+        # propagate so to_response() classifies it (403 / 429 / 500).
+        raise
