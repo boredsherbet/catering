@@ -15,4 +15,3 @@ resource "aws_lambda_permission" "cognito_post_confirm_invoke" {
   principal     = "cognito-idp.amazonaws.com"
   source_arn    = var.caller_source_arn
 }
-

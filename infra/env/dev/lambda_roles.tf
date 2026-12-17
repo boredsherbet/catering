@@ -39,4 +39,3 @@ resource "aws_iam_role_policy" "tenant_scoped_role_policy_attachement" {
   role   = aws_iam_role.tenant_scoped_roles[each.key].id
   policy = each.value.policy
 }
-

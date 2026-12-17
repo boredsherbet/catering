@@ -32,7 +32,7 @@ data "aws_iam_policy_document" "owner" {
     condition {
       test     = "ForAllValues:StringEquals"
       variable = "dynamodb:Attributes"
-      values   = ["business_name", "timezone", "leadTimeHours", "cancellationCutoffHours", "slug", "minimumOrderAmount", "contactEmail", "site_logo_url", "site_color", "site_secondary_color", "pickup_hours", "delivery_available", "delivery_fee_percent"]
+      values   = ["business_name", "timezone", "leadTimeHours", "cancellationCutoffHours", "slug", "minimumOrderAmount", "contactEmail", "site_logo_url", "site_color", "site_secondary_color", "pickup_hours", "delivery_available"]
     }
   }
 
@@ -62,7 +62,7 @@ data "aws_iam_policy_document" "customer" {
   statement { # carts: get, put, update, no multi-record access
 
     # WARN: customer access must be restricted by JWT/bearer token or smthn
-    # removed tenant scoping here, enforcement RELIES on application layer. 
+    # removed tenant scoping here, enforcement RELIES on application layer.
 
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.carts.arn]
@@ -82,7 +82,7 @@ data "aws_iam_policy_document" "customer" {
   statement { # orders: update only lifecycle/TTL attributes (e.g. returning to cart or setting TTL)
 
     # WARN: customer access must be restricted by the bearer token or smthn
-    # removed tenant scoping here, enforcement RELIES on application layer. 
+    # removed tenant scoping here, enforcement RELIES on application layer.
 
     actions   = ["dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.orders.arn]

@@ -9,7 +9,7 @@ resource "aws_dynamodb_table" "tenants" {
   #   backend/owner/manage_settings.py):
   #   business_name, timezone (IANA), leadTimeHours, cancellationCutoffHours,
   #   minimumOrderAmount, contactEmail, site_logo_url, site_color,
-  #   site_secondary_color, pickup_hours, delivery_available, delivery_fee_percent.
+  #   site_secondary_color, pickup_hours, delivery_available.
   # No orderCounter (orders use the ULID).
 
   name                        = "${var.project}-${var.env}-tenants"
@@ -38,7 +38,7 @@ resource "aws_dynamodb_global_secondary_index" "bySlug" {
 
   projection {
     projection_type    = "INCLUDE"
-    non_key_attributes = ["business_name", "timezone", "leadTimeHours", "cancellationCutoffHours"]
+    non_key_attributes = ["business_name", "timezone", "leadTimeHours", "cancellationCutoffHours", "slug", "minimumOrderAmount", "contactEmail", "site_logo_url", "site_color", "site_secondary_color", "pickup_hours", "delivery_available"]
   }
 
   key_schema {
@@ -247,4 +247,3 @@ resource "aws_dynamodb_table" "orders" {
   stream_enabled   = true
   stream_view_type = "NEW_AND_OLD_IMAGES"
 }
-
