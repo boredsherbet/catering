@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # OIDC connection.
 
 jobs:
   unit-tests:
