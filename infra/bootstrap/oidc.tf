@@ -9,7 +9,7 @@ resource "aws_iam_openid_connect_provider" "main" {
 
 data "aws_iam_policy_document" "oidc" {
   statement {
-    actions = ["sts:AssumeRoleWithWebIdentity"]
+    actions = ["sts:AssumeRoleWithWebIdentity", "sts.TagSession"]
 
     principals {
       type        = "Federated"
