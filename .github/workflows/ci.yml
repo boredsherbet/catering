@@ -5,6 +5,9 @@ on:
   push:
   pull_request:
 
+env:
+  ACTIONS_STEP_DEBUG: "true"
+
 permissions:
   contents: read
   id-token: write # OIDC connection.
