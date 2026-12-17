@@ -24,7 +24,7 @@ data "aws_iam_policy_document" "oidc" {
 
     condition {
       test     = "StringLike"
-      values   = ["repo:boredsherbet/catering:*"]
+      values   = ["repo:boredsherbet@25784636/catering@1469710788:*"]
       variable = "token.actions.githubusercontent.com:sub"
     }
   }
