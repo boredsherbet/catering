@@ -1,0 +1,7 @@
+# Dev/test-only dependencies. Never packaged into Lambda (see D1).
+# Install into the venv you run pytest from:
+#   pip install -r tests/requirements-dev.txt
+pytest>=8.0
+moto[dynamodb,sns,lambda]>=5.0
+time-machine>=2.14
+ruff>=0.17.7

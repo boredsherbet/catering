@@ -103,12 +103,12 @@
     // 5. Allowed shell commands
     {
       "action": "shell",
-      "resource": "terraform validate *",
+      "resource": "terraform validate*",
       "effect": "allow"
     },
     {
       "action": "shell",
-      "resource": "terraform fmt *",
+      "resource": "terraform fmt*",
       "effect": "allow"
     },
     {
@@ -138,7 +138,32 @@
     },
     {
       "action": "shell",
-      "resource": "pytest *",
+      "resource": "pytest*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "backend/venv/bin/pytest*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "python* -m py_compile*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "backend/venv/bin/python -m py_compile*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "python* -m pytest*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "backend/venv/bin/python -m pytest*",
       "effect": "allow"
     },
     // 6. Ask-gated shell commands

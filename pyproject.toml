@@ -3,3 +3,7 @@ src = ["backend"]
 
 [tool.pyright]
 include = ["backend"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+addopts = "-v"
