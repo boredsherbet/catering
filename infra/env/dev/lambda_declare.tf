@@ -36,7 +36,6 @@ module "owner" {
     MENU_RANGE_KEY    = aws_dynamodb_table.menu.range_key
     TENANT_TABLE_NAME = aws_dynamodb_table.tenants.name
     ORDER_TABLE_NAME  = aws_dynamodb_table.orders.name
-    CART_TABLE_NAME   = aws_dynamodb_table.carts.name
   }
   caller_type       = "apigw"
   caller_source_arn = aws_apigatewayv2_api.main.execution_arn
@@ -47,7 +46,7 @@ resource "aws_iam_policy" "customer" {
 }
 
 module "customer" {
-  # CRU cart, create order, read menu.
+  # Create order, read menu.
   source        = "../../../infra/modules/lambda/"
   function_name = "customer_api"
   runtime       = "python3.12"
@@ -65,7 +64,6 @@ module "customer" {
     MENU_HASH_KEY     = aws_dynamodb_table.menu.hash_key
     MENU_RANGE_KEY    = aws_dynamodb_table.menu.range_key
     TENANT_TABLE_NAME = aws_dynamodb_table.tenants.name
-    CART_TABLE_NAME   = aws_dynamodb_table.carts.name
     ORDER_TABLE_NAME  = aws_dynamodb_table.orders.name
   }
   session_tag_key   = ""

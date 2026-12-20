@@ -24,9 +24,6 @@ output "tenants_table_name" {
 output "orders_table_name" {
   value = aws_dynamodb_table.orders.name
 }
-output "carts_table_name" {
-  value = aws_dynamodb_table.carts.name
-}
 
 output "marketing_bucket_id" {
   value = module.marketing.bucket_id

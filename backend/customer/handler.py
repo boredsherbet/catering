@@ -10,7 +10,6 @@ from shared.resolve_slug import resolve_slug
 # get env vars.
 ARG_MENU_TABLE = os.environ["MENU_TABLE_NAME"]
 ARG_ORDERS_TABLE = os.environ["ORDER_TABLE_NAME"]
-ARG_CART_TABLE = os.environ["CART_TABLE_NAME"]
 
 logger = logging.getLogger(__name__)
 
@@ -52,35 +51,14 @@ def lambda_handler(event, context):
         if http_method == "GET" and raw_path == "/api/customer/storefront":
             table = dynamodb.Table(ARG_MENU_TABLE)
             return handle_get_storefront(table, tenant_id, tenant_slug, tenant)
-        # ==========================================
-        # CART MANAGEMENT (manage_cart.py)
-        # ==========================================
-        elif http_method == "POST" and raw_path == "/api/customer/cart":
-            # TODO(orders): create a new cart item in the carts table with a
-            # 128-bit random cartId (acting as a capability token) and 14-day TTL.
-            raise ApiError(501, "This endpoint is not available yet", "not_implemented")
 
-        elif http_method == "GET" and raw_path.startswith("/api/customer/cart/"):
-            # TODO(orders): get a specific cart by tenantId and cartId, then
-            # re-price items server-side against the menu table before returning.
-            raise ApiError(501, "This endpoint is not available yet", "not_implemented")
-
-        elif http_method == "PUT" and raw_path.startswith("/api/customer/cart/"):
-            # TODO(orders): update cart attributes conditionally on version;
-            # set remindDate if an email is added for the first time.
-            raise ApiError(501, "This endpoint is not available yet", "not_implemented")
-        elif http_method == "POST" and raw_path == "/api/customer/cart/unsubscribe":
-            # TODO(orders): clear reminderStage and remove the cart item from the
-            # byReminderStage GSI based on email/cart capability token.
-            raise ApiError(501, "This endpoint is not available yet", "not_implemented")
         # ==========================================
         # CREATE ORDERS (manage_orders.py)
         # ==========================================
         elif http_method == "POST" and raw_path == "/api/customer/orders":
             # order state transition.
             # TODO(orders): use TransactWriteItems to insert the order into the
-            # orders table (attribute_not_exists check) and delete the source
-            # cart. Re-prices server-side.
+            # orders table (attribute_not_exists check). Re-prices server-side.
             raise ApiError(501, "This endpoint is not available yet", "not_implemented")
         elif http_method == "GET" and raw_path.startswith("/api/customer/orders/"):
             # view order details, no state transition.

@@ -33,12 +33,13 @@ implemented yet.
 
 Stack:
 - API Gateway HTTP API (payload 2.0) -> health, owner, customer, signup Lambdas.
-- DynamoDB: tenants, menu, carts, orders.
+- DynamoDB: tenants, menu, orders.
 - Cognito owner pool + hosted UI; owner routes use a native HTTP API JWT
   authorizer (Cognito issuer/audience).
 - CloudFront + S3 for the three sites; a viewer-request function sets
   `x-tenant-slug`.
 - Terraform, AWS provider v6. Lambda runtime Python 3.12.
+- GitHub Actions CI/CD in `.github/workflows/` (CI working; CD untested).
 
 The `tenants` `bySlug` GSI is intentionally cross-tenant and returns only
 public settings; row-level isolation applies to owner edits.
@@ -54,15 +55,12 @@ Do not start these unless I explicitly ask. "Out of scope" means "not now."
   (Stripe), fees, and commission. The current table is a draft; customer access
   is unscoped and must change with the redesign. Do not extend or depend on it.
 - Notifications/email.
-- CI/CD workflows. The OIDC provider/role in `infra/bootstrap` already exist;
-  do not modify them.
 - Integration tests (`tests/integration` does not exist yet).
 
 ## Current Focus
 
 Unit tests. Existing tests are in `tests/unit`; extend them. Integration tests
-and CI/CD are upcoming; I will say when to work on them. Do not start features
-or pipelines.
+are upcoming; I will say when to work on them. Do not start features.
 
 ## Auth and Tenancy
 

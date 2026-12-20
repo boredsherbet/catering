@@ -44,7 +44,6 @@ TEST_ENV = {
     "TENANT_TABLE_NAME": "test-tenants",
     "MENU_TABLE_NAME": "test-menu",
     "ORDER_TABLE_NAME": "test-orders",
-    "CART_TABLE_NAME": "test-carts",
     # Values Terraform actually injects (infra/env/dev/dynamodb.tf,
     # lambda_declare.tf): menu PK tenantId, SK typeAndKey, tag key tenant_id.
     "MENU_HASH_KEY": "tenantId",
@@ -122,7 +121,7 @@ def _create_menu_table(dynamodb):
 @pytest.fixture
 def mock_dynamodb():
     """One moto environment with both in-use tables created (decision D2:
-    tenants + menu only; carts/orders deferred to Phase 4 -- handlers only
+    tenants + menu only; orders deferred to Phase 4 -- handlers only
     need their names for now). Requesting tenants_table and menu_table in
     the same test shares this single mock via fixture caching."""
     import boto3

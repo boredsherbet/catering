@@ -59,15 +59,6 @@ data "aws_iam_policy_document" "customer" {
     resources = [aws_dynamodb_table.menu.arn]
   }
 
-  statement { # carts: get, put, update, no multi-record access
-
-    # WARN: customer access must be restricted by JWT/bearer token or smthn
-    # removed tenant scoping here, enforcement RELIES on application layer.
-
-    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]
-    resources = [aws_dynamodb_table.carts.arn]
-  }
-
   statement { # orders: create (submit), read, no multi-record access
 
     # WARN: put calls can update and bypass update restrictions.
@@ -79,7 +70,7 @@ data "aws_iam_policy_document" "customer" {
     resources = [aws_dynamodb_table.orders.arn]
   }
 
-  statement { # orders: update only lifecycle/TTL attributes (e.g. returning to cart or setting TTL)
+  statement { # orders: update only lifecycle/TTL attributes (e.g. setting TTL)
 
     # WARN: customer access must be restricted by the bearer token or smthn
     # removed tenant scoping here, enforcement RELIES on application layer.
@@ -123,15 +114,3 @@ data "aws_iam_policy_document" "signup" {
     resources = [aws_dynamodb_table.tenants.arn, "${aws_dynamodb_table.tenants.arn}/index/bySlug"]
   }
 }
-
-# TODO: decided to leave this for later? order reminder, cart reminder
-# data "aws_iam_policy_document" "cart_reminder_service" {
-#   statement {
-#     actions   = ["dynamodb:Query"]
-#     resources = ["${aws_dynamodb_table.carts.arn}/index/byReminderStage"]
-#   }
-#   statement {
-#     actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
-#     resources = [aws_dynamodb_table.carts.arn]
-#   }
-# }
