@@ -146,3 +146,23 @@ resource "aws_dynamodb_table" "orders" {
   stream_enabled   = true
   stream_view_type = "NEW_AND_OLD_IMAGES"
 }
+
+resource "aws_dynamodb_table" "slug_claim" {
+
+  # NOTE: One item per claimed slug: {slug, tenantId}, mapping slug to tenantId.
+  # PK slug. No GSI; uniqueness is claimed transactionally.
+
+  name                        = "${var.project}-${var.env}-slug-claim"
+  billing_mode                = "PAY_PER_REQUEST"
+  hash_key                    = "slug"
+  deletion_protection_enabled = var.deletion_protection
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  attribute {
+    name = "slug"
+    type = "S"
+  }
+}

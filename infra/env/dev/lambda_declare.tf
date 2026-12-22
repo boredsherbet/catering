@@ -25,17 +25,22 @@ module "owner" {
   handler       = "owner.handler.lambda_handler"
   layer_arns    = [data.aws_ssm_parameter.python_powertools_layer.value]
   # pass here roles from lambda_roles.tf
-  assumable_role_arns = [aws_iam_role.tenant_scoped_roles["owner"].arn]
+  assumable_role_arns = [
+    aws_iam_role.tenant_scoped_roles["owner"].arn,
+    aws_iam_role.tenant_scoped_roles["slug_claim"].arn,
+  ]
   # name of the session tag set on assume-role; must match aws:PrincipalTag/<key> in lambda_policies.tf
   session_tag_key = "tenant_id"
   # pass the role arn to the lambda so it can actually see it.
   environment = {
-    TENANT_ROLE_ARN   = aws_iam_role.tenant_scoped_roles["owner"].arn
-    MENU_TABLE_NAME   = aws_dynamodb_table.menu.name
-    MENU_HASH_KEY     = aws_dynamodb_table.menu.hash_key
-    MENU_RANGE_KEY    = aws_dynamodb_table.menu.range_key
-    TENANT_TABLE_NAME = aws_dynamodb_table.tenants.name
-    ORDER_TABLE_NAME  = aws_dynamodb_table.orders.name
+    TENANT_ROLE_ARN       = aws_iam_role.tenant_scoped_roles["owner"].arn
+    MENU_TABLE_NAME       = aws_dynamodb_table.menu.name
+    MENU_HASH_KEY         = aws_dynamodb_table.menu.hash_key
+    MENU_RANGE_KEY        = aws_dynamodb_table.menu.range_key
+    TENANT_TABLE_NAME     = aws_dynamodb_table.tenants.name
+    ORDER_TABLE_NAME      = aws_dynamodb_table.orders.name
+    SLUG_CLAIM_ROLE_ARN   = aws_iam_role.tenant_scoped_roles["slug_claim"].arn
+    SLUG_CLAIM_TABLE_NAME = aws_dynamodb_table.slug_claim.name
   }
   caller_type       = "apigw"
   caller_source_arn = aws_apigatewayv2_api.main.execution_arn

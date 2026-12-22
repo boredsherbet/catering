@@ -1,9 +1,9 @@
 import re
 
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
+from owner.manage_slug import slug_change
 from shared.errors import ApiError
-from shared.resolve_slug import resolve_slug
 from shared.responses import json_response
 
 # setting name and validation regex if needed.
@@ -54,10 +54,15 @@ def handle_get_settings(table, tenant_id):
     return json_response(200, item)
 
 
-def handle_publish_settings(table, tenant_id, body):
+def handle_publish_settings(table, tenant_id, body, event):
     """
-    Receives updated tenant settings, validates fields and slug uniqueness,
-    and writes them back to DDB using a single-pass update builder.
+    Validates the submitted settings first, then applies them in order:
+    pass is_new_slug as true to update slug.
+    include all editable settings as {} in updated_tenant_settings.
+    see `EDITABLE_SETTINGS` above for regex rules.
+    updates slug_claim and the tenant row's slug atomically via slug_change.
+    sends non-slug updates to tenant table, conditioned on tenant existence.
+    NOTE: function will NOT error if you only pass a subset of editable settings.
     """
 
     raw_settings = body.get("updated_tenant_settings", {})
@@ -65,9 +70,22 @@ def handle_publish_settings(table, tenant_id, body):
     if not raw_settings:
         raise ApiError(400, "No settings provided for update", "no_settings_provided")
 
+    # A slug change must be requested explicitly: the slug claim transaction
+    # cannot be reached by sending a slug on its own.
+    is_new_slug = body.get("is_new_slug", False)
+    if not isinstance(is_new_slug, bool):
+        raise ApiError(
+            400, "Invalid type for setting: is_new_slug", "invalid_setting_type"
+        )
+
+    if is_new_slug and raw_settings.get("slug") is None:
+        raise ApiError(400, "Missing slug for update", "missing_slug")
+
     update_parts = []
     expression_attribute_names = {}
     expression_attribute_values = {}
+    new_slug = None
+    has_valid_update = False
 
     # check updates.
     for idx, (key, value) in enumerate(raw_settings.items()):
@@ -92,7 +110,7 @@ def handle_publish_settings(table, tenant_id, body):
             )
 
         # Slugs are stored lowercase-only. Normalize casing before the
-        # regex/reserved/uniqueness checks so "MyCafe" and "mycafe" coincide.
+        # regex/reserved checks so "MyCafe" and "mycafe" coincide.
         # (Type check above guarantees str for slug.)
         if key == "slug":
             value = value.lower()
@@ -111,20 +129,21 @@ def handle_publish_settings(table, tenant_id, body):
         if key == "slug" and value in RESERVED_SLUGS:
             raise ApiError(400, "Slug is reserved and cannot be used", "slug_reserved")
 
-        # is the slug unique?
-        # WARN: check-then-write is still racy: two simultaneous claims can
-        # both pass this check, and one then silently overwrites the other.
-        # TODO: true uniqueness needs a shared slug-claim item (e.g.
-        # slug#<slug>) written transactionally with attribute_not_exists.
-        # Deferred for now.
+        # Uniqueness is enforced by the slug claim transaction below, so a slug
+        # may only move when the client asked for it explicitly.
         if key == "slug":
-            existing = resolve_slug(value, use_cache=False)
-            if existing and existing["tenantId"] != tenant_id:
+            if not is_new_slug:
                 raise ApiError(
-                    409,
-                    "Slug is already in use by you or another user.",
-                    "slug_taken",
+                    400,
+                    "Slug update requires is_new_slug",
+                    "slug_change_required",
                 )
+            new_slug = value
+            has_valid_update = True
+            # Slug is written by slug_change's transaction, not this update.
+            continue
+
+        has_valid_update = True
 
         # format for update_expression
         val_key = f":val{idx}"
@@ -134,10 +153,29 @@ def handle_publish_settings(table, tenant_id, body):
         expression_attribute_names[name_key] = key
         expression_attribute_values[val_key] = value
 
-    if not update_parts:
+    if not has_valid_update:
         raise ApiError(
             400, "No valid settings provided for update", "no_valid_settings"
         )
+
+    # Move the slug claim and the tenant row's slug together, before any
+    # non-slug update. If the slug transaction succeeds but the later non-slug
+    # update fails, the slug invariant (claim table == tenant row) remains
+    # intact; a retry sees old_slug == new_slug and skips the slug transaction.
+    if is_new_slug:
+        response = table.get_item(Key={"tenantId": tenant_id})
+        item = response.get("Item")
+        if not item:
+            raise ApiError(404, "Tenant settings not found", "tenant_not_found")
+
+        old_slug = item.get("slug")
+        if new_slug != old_slug:
+            # ApiError (taken/denied/failed) propagates: no non-slug update.
+            slug_change(old_slug, new_slug, event)
+
+    # Slug-only (or already-applied slug) requests have nothing left to write.
+    if not update_parts:
+        return json_response(200, {"message": "Settings updated successfully"})
 
     update_expression = "SET " + ", ".join(update_parts)
 
@@ -154,6 +192,10 @@ def handle_publish_settings(table, tenant_id, body):
         # attribute_exists(tenantId) condition failed -> no such tenant.
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
             raise ApiError(404, "Tenant settings not found", "tenant_not_found") from e
-        # Anything else is DynamoDB's failure, not a validation outcome:
-        # propagate so to_response() classifies it (403 / 429 / 500).
-        raise
+        raise ApiError(
+            500, "Tenant settings update failed", "settings_update_failed"
+        ) from e
+    except BotoCoreError as e:
+        raise ApiError(
+            500, "Tenant settings update failed", "settings_update_failed"
+        ) from e

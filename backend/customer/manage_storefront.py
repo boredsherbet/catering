@@ -15,10 +15,12 @@ def handle_get_storefront(menu_table, tenant_id, tenant_slug, tenant_details):
     returns it together with the public tenant details already resolved from
     the slug cache by the caller (see customer/handler.py).
     """
+    # TODO: DDB paginates at 1MB automatically. need to deal with that.
     response = menu_table.query(
         KeyConditionExpression=Key(MENU_HASH_KEY).eq(tenant_id),
         FilterExpression=Attr("expiresAt").not_exists(),
     )
+
     menu = ddb_to_json(response["Items"])
 
     return json_response(

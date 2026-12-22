@@ -14,6 +14,7 @@ ARG_SESSION_TAG_KEY = os.environ["SESSION_TAG_KEY"]
 ARG_MENU_TABLE = os.environ["MENU_TABLE_NAME"]
 ARG_ORDERS_TABLE = os.environ["ORDER_TABLE_NAME"]
 ARG_TENANTS_TABLE = os.environ["TENANT_TABLE_NAME"]
+ARG_TENANT_ROLE_ARN = os.environ["TENANT_ROLE_ARN"]
 
 
 # NOTE: no warm cache of assets here, needs to assume aux. role
@@ -25,10 +26,8 @@ def lambda_handler(event, context):
     raw_path = event.get("rawPath")
     path_parameters = event.get("pathParameters") or {}
     query_parameters = event.get("queryStringParameters") or {}  # noqa: F841
-
-    # Initialised so the generic handler can always log the tenant, even if the
-    # failure happens before the claim is read.
     tenant_id = None
+
     # ==========================================
     # ROUTER LOGIC
     # ==========================================
@@ -43,10 +42,14 @@ def lambda_handler(event, context):
         )
 
         if not tenant_id:
-            raise ApiError(401, "Unauthorized: Missing tenant ID", "missing_tenant_claim")
+            raise ApiError(
+                401, "Unauthorized: Missing tenant ID", "missing_tenant_claim"
+            )
 
         # Get isolated DDB resource via STS AssumeRole & session tags
-        dynamodb = get_tenant_dynamodb(tenant_id, ARG_SESSION_TAG_KEY)
+        dynamodb = get_tenant_dynamodb(
+            tenant_id, ARG_SESSION_TAG_KEY, role_arn=ARG_TENANT_ROLE_ARN
+        )
 
         # ==========================================
         # MENU MANAGEMENT (manage_menu.py)
@@ -70,7 +73,7 @@ def lambda_handler(event, context):
         elif http_method == "PATCH" and raw_path == "/api/owner/settings":
             table = dynamodb.Table(ARG_TENANTS_TABLE)
             body = json.loads(event.get("body") or "{}")
-            return handle_publish_settings(table, tenant_id, body)
+            return handle_publish_settings(table, tenant_id, body, event)
 
         # ==========================================
         # ORDERS MANAGEMENT (manage_orders.py)

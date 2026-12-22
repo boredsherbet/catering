@@ -5,6 +5,7 @@ locals {
     { name = "owner", policy = data.aws_iam_policy_document.owner.json, role_arn = module.owner.role_arn },
     # { name = "customer", policy = data.aws_iam_policy_document.customer.json, role_arn = module.health_check.role_arn },
     { name = "stripe", policy = data.aws_iam_policy_document.stripe.json, role_arn = module.health_check.role_arn },
+    { name = "slug_claim", policy = data.aws_iam_policy_document.slug_claim.json, role_arn = module.owner.role_arn },
     # { name = "signup", policy = data.aws_iam_policy_document.signup.json, role_arn = module.health_check.role_arn },
   ]
   tenant_scope_map = { for policy in local.tenant_scoped_policies : policy.name => policy }

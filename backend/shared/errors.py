@@ -75,9 +75,11 @@ def to_response(exc, request_id=None):
     `request_id` is the API Gateway id from `event.requestContext.requestId`.
     """
     if isinstance(exc, ApiError):
+        # Known API Error, e.g. user validation.
         return _response(exc.status, exc.message, exc.code, request_id)
 
     if isinstance(exc, ClientError):
+        # Botocore Error.
         error = exc.response.get("Error", {})
         aws_code = error.get("Code", "")
         mapped = _CLIENT_ERROR_MAP.get(aws_code)

@@ -32,7 +32,7 @@ data "aws_iam_policy_document" "owner" {
     condition {
       test     = "ForAllValues:StringEquals"
       variable = "dynamodb:Attributes"
-      values   = ["business_name", "timezone", "leadTimeHours", "cancellationCutoffHours", "slug", "minimumOrderAmount", "contactEmail", "site_logo_url", "site_color", "site_secondary_color", "pickup_hours", "delivery_available"]
+      values   = ["business_name", "timezone", "leadTimeHours", "cancellationCutoffHours", "minimumOrderAmount", "contactEmail", "site_logo_url", "site_color", "site_secondary_color", "pickup_hours", "delivery_available"]
     }
   }
 
@@ -112,5 +112,41 @@ data "aws_iam_policy_document" "signup" {
   statement {
     actions   = ["dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.tenants.arn, "${aws_dynamodb_table.tenants.arn}/index/bySlug"]
+  }
+}
+
+data "aws_iam_policy_document" "slug_claim" {
+  # Ownership is enforced by transaction condition expressions, not IAM leading keys.
+  # The key is slug, not tenantId, so dynamodb:LeadingKeys does not apply.
+  statement {
+    actions   = ["dynamodb:PutItem", "dynamodb:DeleteItem"]
+    resources = [aws_dynamodb_table.slug_claim.arn]
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "dynamodb:EnclosingOperation"
+      values   = ["TransactWriteItems"]
+    }
+  }
+
+  # Tenant slug update performed inside the same claim transaction.
+  # Here the key is tenantId, so dynamodb:LeadingKeys applies.
+  statement {
+    actions   = ["dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.tenants.arn]
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["$${aws:PrincipalTag/tenant_id}"]
+    }
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "dynamodb:Attributes"
+      values   = ["slug"]
+    }
+    condition {
+      test     = "ForAnyValue:StringEquals"
+      variable = "dynamodb:EnclosingOperation"
+      values   = ["TransactWriteItems"]
+    }
   }
 }

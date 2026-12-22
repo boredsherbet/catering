@@ -58,13 +58,9 @@ def lambda_handler(event, context):
         elif http_method == "POST" and raw_path == "/api/customer/orders":
             # order state transition.
             # TODO(orders): use TransactWriteItems to insert the order into the
-            # orders table (attribute_not_exists check). Re-prices server-side.
             raise ApiError(501, "This endpoint is not available yet", "not_implemented")
         elif http_method == "GET" and raw_path.startswith("/api/customer/orders/"):
-            # view order details, no state transition.
-            # order payment link available, payment takes place thorugh stripe.
             # TODO(orders): retrieve order status, lines, and totals for
-            # customer confirmation or edit/cancel links.
             raise ApiError(501, "This endpoint is not available yet", "not_implemented")
 
         raise ApiError(404, "Route not found", "route_not_found")
